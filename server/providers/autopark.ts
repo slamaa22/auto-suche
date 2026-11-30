@@ -151,10 +151,14 @@ function normalizeApTrans(label: string): TransmissionType | 'other' {
   return 'other';
 }
 
+function safeStr(val: unknown): string {
+  return typeof val === 'string' ? val.trim() : '';
+}
+
 function parseApReg(
   reg?: AutoparkVehicle['dateOfFirstRegistration']
 ): { year: number | null; firstRegistration: string | null } {
-  const raw = reg?.dateString || reg?.date || '';
+  const raw = safeStr(reg?.dateString) || safeStr(reg?.date);
   if (!raw) return { year: null, firstRegistration: null };
   const ddmmyyyy = raw.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
   if (ddmmyyyy) {
@@ -285,9 +289,10 @@ export async function searchAutopark(
     const totalFound = data.total ?? items.length;
 
     const listings: CarListing[] = items.map((item) => {
-      const make = item.manufacturer?.name || filters.make || '';
-      const model = item.model?.name || filters.model || '';
-      const ext = item.modelExtension || item.variante || '';
+      const make = safeStr(item.manufacturer?.name) || filters.make || '';
+      const model = safeStr(item.model?.name) || filters.model || '';
+      const ext = safeStr(item.modelExtension) || safeStr(item.variante);
+      const subTitle = safeStr(item.subTitle);
       const title = [make, model, ext].filter(Boolean).join(' ').trim() || 'Fahrzeug';
 
       const rawPrice = item.consumerPrice?.totalPrice;
@@ -307,14 +312,14 @@ export async function searchAutopark(
             ? Math.round(kw * 1.35962)
             : null;
 
-      const fuelLabel = item.fuel?.name?.trim() || '';
-      const transLabel = item.gearbox?.name?.trim() || '';
+      const fuelLabel = safeStr(item.fuel?.name);
+      const transLabel = safeStr(item.gearbox?.name);
       const vehicleUrl = `https://www.autopark.at/fahrzeugboerse/?view=vehicle-details&vehicle-id=${item.id}&index=0`;
 
       const images = (item.mediaItems ?? [])
         .slice(0, 8)
-        .map((m) => m.downloadUrl)
-        .filter((u): u is string => Boolean(u))
+        .map((m) => safeStr(m.downloadUrl))
+        .filter((u): u is string => u.length > 0)
         .map((u) => `${u}&w=720&h=540`);
 
       let isDamaged = false;
@@ -341,7 +346,7 @@ export async function searchAutopark(
           },
         ],
         title,
-        subtitle: item.subTitle || ext,
+        subtitle: subTitle || ext,
         make,
         model,
         variant: ext,
@@ -357,20 +362,20 @@ export async function searchAutopark(
         fuelNormalized: normalizeApFuel(fuelLabel),
         transmission: transLabel || 'k.A.',
         transmissionNormalized: normalizeApTrans(transLabel),
-        drive: item.driveMechanism || '',
-        bodyType: item.body?.name || '',
-        color: item.paintColor || null,
+        drive: safeStr(item.driveMechanism),
+        bodyType: safeStr(item.body?.name),
+        color: safeStr(item.paintColor) || null,
         doors: typeof item.doorsCount === 'number' && item.doorsCount > 0 ? item.doorsCount : null,
         seats: typeof item.seatCount === 'number' && item.seatCount > 0 ? item.seatCount : null,
         engineDisplacementCcm:
           typeof item.cubicCapacity === 'number' && item.cubicCapacity > 0
             ? item.cubicCapacity
             : null,
-        locationCity: item.contact?.town || '',
-        locationZip: item.contact?.zip || '',
+        locationCity: safeStr(item.contact?.town),
+        locationZip: safeStr(item.contact?.zip),
         locationState: '',
         sellerType: 'dealer',
-        sellerName: item.contact?.name || 'Autopark Österreich',
+        sellerName: safeStr(item.contact?.name) || 'Autopark Österreich',
         hasWarranty: Boolean(item.hasGuarantee),
         hasPickerl: Boolean(item.hasNewTechnicialInspection),
         isDamaged,

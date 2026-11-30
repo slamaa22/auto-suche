@@ -92,6 +92,42 @@ function matchesTokens(haystack: string, query: string): boolean {
   return tokens.every((tok) => normHaystack.includes(tok));
 }
 
+function safeText(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : fallback;
+}
+
+function safeNullableText(v: unknown): string | null {
+  return typeof v === 'string' && v.trim().length > 0 ? v : null;
+}
+
+function sanitizeListing(item: CarListing): CarListing {
+  return {
+    ...item,
+    title: safeText(item.title, 'Fahrzeug'),
+    subtitle: safeText(item.subtitle),
+    make: safeText(item.make),
+    model: safeText(item.model),
+    variant: safeText(item.variant),
+    priceFormatted: safeText(item.priceFormatted, 'Preis auf Anfrage'),
+    firstRegistration: safeNullableText(item.firstRegistration),
+    fuel: safeText(item.fuel, 'k.A.'),
+    transmission: safeText(item.transmission, 'k.A.'),
+    drive: safeText(item.drive),
+    bodyType: safeText(item.bodyType),
+    color: safeNullableText(item.color),
+    locationCity: safeText(item.locationCity),
+    locationZip: safeText(item.locationZip),
+    locationState: safeText(item.locationState),
+    sellerName: safeNullableText(item.sellerName),
+    damageReason: safeNullableText(item.damageReason),
+    publishedAt: safeNullableText(item.publishedAt),
+    url: safeText(item.url),
+    images: Array.isArray(item.images)
+      ? item.images.filter((u): u is string => typeof u === 'string' && u.length > 0)
+      : [],
+  };
+}
+
 function applyPostFilters(
   listings: CarListing[],
   filters: SearchFilters
@@ -103,7 +139,8 @@ function applyPostFilters(
   let damagedFilteredCount = 0;
 
   const filtered = listings
-    .map((item) => {
+    .map((raw) => {
+      const item = sanitizeListing(raw);
       const dmg = detectDamagedListing(item);
       if (dmg.isDamaged !== item.isDamaged || dmg.reason !== item.damageReason) {
         return { ...item, isDamaged: dmg.isDamaged, damageReason: dmg.reason };
