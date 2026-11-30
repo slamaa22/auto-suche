@@ -31,6 +31,7 @@ import { SearchPanel } from './components/SearchPanel.js';
 const DEFAULT_FILTERS: SearchFilters = {
   make: '',
   model: '',
+  models: [],
   engineType: '',
   fuel: '',
   transmission: '',

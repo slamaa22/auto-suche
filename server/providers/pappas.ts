@@ -420,16 +420,36 @@ export async function searchPappas(
     params.append('make[]', makeId);
   }
 
-  if (filters.model.trim()) {
-    const modNorm = normalizeText(filters.model);
-    const matchedSeries: string[] = [];
-    for (const [label, id] of tax.series.entries()) {
-      if (label === modNorm || label.includes(modNorm) || modNorm.includes(label)) {
-        matchedSeries.push(id);
+  const requestedModels =
+    filters.models && filters.models.length > 0
+      ? filters.models
+      : filters.model.trim()
+        ? [filters.model.trim()]
+        : [];
+
+  if (requestedModels.length > 0) {
+    const allMatchedSeries = new Set<string>();
+    let allModelsResolved = true;
+
+    for (const modelName of requestedModels) {
+      const modNorm = normalizeText(modelName);
+      const matchedForThis: string[] = [];
+      for (const [label, id] of tax.series.entries()) {
+        if (label === modNorm || label.includes(modNorm) || modNorm.includes(label)) {
+          matchedForThis.push(id);
+        }
+      }
+      if (matchedForThis.length === 0) {
+        allModelsResolved = false;
+      } else {
+        for (const sid of matchedForThis) allMatchedSeries.add(sid);
       }
     }
-    for (const sid of matchedSeries) {
-      params.append('series[]', sid);
+
+    if (allModelsResolved && allMatchedSeries.size > 0) {
+      for (const sid of allMatchedSeries) {
+        params.append('series[]', sid);
+      }
     }
   }
 

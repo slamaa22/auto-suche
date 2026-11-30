@@ -41,6 +41,7 @@ export type SortOption =
 export interface SearchFilters {
   make: string;
   model: string;
+  models: string[];
   engineType: string;
   fuel: FuelType | '';
   transmission: TransmissionType | '';

@@ -128,6 +128,23 @@ function sanitizeListing(item: CarListing): CarListing {
   };
 }
 
+function getTargetModels(filters: SearchFilters): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (m: string) => {
+    const t = m.trim();
+    if (!t) return;
+    const k = t.toLowerCase();
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(t);
+    }
+  };
+  for (const m of filters.models ?? []) add(m);
+  if (filters.model) add(filters.model);
+  return out.slice(0, 6);
+}
+
 function applyPostFilters(
   listings: CarListing[],
   filters: SearchFilters
@@ -135,6 +152,7 @@ function applyPostFilters(
   const targetRegion = filters.region
     ? AUSTRIAN_REGIONS.find((r) => r.id === filters.region)?.label ?? ''
     : '';
+  const targetModels = getTargetModels(filters);
 
   let damagedFilteredCount = 0;
 
@@ -155,9 +173,9 @@ function applyPostFilters(
         }
       }
 
-      if (filters.model.trim()) {
+      if (targetModels.length > 0) {
         const hay = `${item.model} ${item.title} ${item.variant}`;
-        if (!matchesTokens(hay, filters.model)) {
+        if (!targetModels.some((m) => matchesTokens(hay, m))) {
           return false;
         }
       }
@@ -355,6 +373,104 @@ function sortListings(listings: CarListing[], sortBy: SearchFilters['sortBy']): 
   }
 }
 
+function runSingleProvider(
+  platform: PlatformId,
+  filters: SearchFilters
+): Promise<{ meta: PlatformResultMeta; listings: CarListing[] }> {
+  switch (platform) {
+    case 'willhaben':
+      return searchWillhaben(filters);
+    case 'autoscout24':
+      return searchScout24('autoscout24', filters);
+    case 'gebrauchtwagen':
+      return searchScout24('gebrauchtwagen', filters);
+    case 'dasweltauto':
+      return searchDasWeltAuto(filters);
+    case 'bazar':
+      return searchBazar(filters);
+    case 'pappas':
+      return searchPappas(filters);
+    case 'autopark':
+      return searchAutopark(filters);
+  }
+}
+
+async function runPlatformSearch(
+  platform: PlatformId,
+  filters: SearchFilters,
+  targetModels: string[]
+): Promise<{ meta: PlatformResultMeta; listings: CarListing[] }> {
+  if (targetModels.length <= 1) {
+    return runSingleProvider(platform, {
+      ...filters,
+      model: targetModels[0] ?? '',
+      models: targetModels,
+    });
+  }
+
+  // Pappas (multi series[]) and Autopark (make-level fetch + post-filter) handle multiple models in 1 call
+  if (platform === 'pappas' || platform === 'autopark') {
+    return runSingleProvider(platform, {
+      ...filters,
+      model: '',
+      models: targetModels,
+    });
+  }
+
+  const start = Date.now();
+  const perModelResults = await Promise.all(
+    targetModels.map((m) =>
+      runSingleProvider(platform, {
+        ...filters,
+        model: m,
+        models: [m],
+      })
+    )
+  );
+
+  // Interleave listings round-robin across selected models and deduplicate by listing ID
+  const seenIds = new Set<string>();
+  const mergedListings: CarListing[] = [];
+  const maxLen = Math.max(...perModelResults.map((r) => r.listings.length), 0);
+
+  for (let i = 0; i < maxLen; i++) {
+    for (const res of perModelResults) {
+      const item = res.listings[i];
+      if (item && !seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        mergedListings.push(item);
+      }
+    }
+  }
+
+  const okResults = perModelResults.filter((r) => r.meta.status === 'ok');
+  const skippedResults = perModelResults.filter((r) => r.meta.status === 'skipped');
+  const firstMeta = perModelResults[0].meta;
+
+  const status: PlatformResultMeta['status'] =
+    okResults.length > 0
+      ? 'ok'
+      : skippedResults.length === perModelResults.length
+        ? 'skipped'
+        : 'error';
+
+  const totalFound = okResults.reduce((sum, r) => sum + r.meta.totalFound, 0);
+
+  return {
+    meta: {
+      platform,
+      platformName: firstMeta.platformName,
+      status,
+      totalFound,
+      returnedCount: mergedListings.length,
+      durationMs: Date.now() - start,
+      searchUrl: firstMeta.searchUrl,
+      error: status !== 'ok' ? firstMeta.error : undefined,
+    },
+    listings: mergedListings,
+  };
+}
+
 export async function searchAllPlatforms(
   filters: SearchFilters
 ): Promise<SearchResponse> {
@@ -363,25 +479,11 @@ export async function searchAllPlatforms(
     filters.platforms && filters.platforms.length > 0
       ? filters.platforms
       : ALL_PLATFORMS;
+  const targetModels = getTargetModels(filters);
 
-  const jobs = activePlatforms.map((platform) => {
-    switch (platform) {
-      case 'willhaben':
-        return searchWillhaben(filters);
-      case 'autoscout24':
-        return searchScout24('autoscout24', filters);
-      case 'gebrauchtwagen':
-        return searchScout24('gebrauchtwagen', filters);
-      case 'dasweltauto':
-        return searchDasWeltAuto(filters);
-      case 'bazar':
-        return searchBazar(filters);
-      case 'pappas':
-        return searchPappas(filters);
-      case 'autopark':
-        return searchAutopark(filters);
-    }
-  });
+  const jobs = activePlatforms.map((platform) =>
+    runPlatformSearch(platform, filters, targetModels)
+  );
 
   const settled = await Promise.all(jobs);
   const platformMetas: PlatformResultMeta[] = [];

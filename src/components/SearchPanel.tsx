@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   User,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -38,6 +39,7 @@ import {
   TransmissionType,
 } from '../../shared/types.js';
 import { ComboboxInput } from './ComboboxInput.js';
+import { MultiModelInput } from './MultiModelInput.js';
 
 interface SearchPanelProps {
   filters: SearchFilters;
@@ -89,6 +91,7 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
   searching,
 }) => {
   const [showAdvanced, setShowAdvanced] = useState(true);
+  const [modelQuery, setModelQuery] = useState('');
 
   const makeOptions = useMemo(
     () =>
@@ -136,6 +139,22 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const pending = modelQuery.trim();
+          if (pending && filters.models.length > 0 && filters.models.length < 6) {
+            const exists = filters.models.some(
+              (m) => m.toLowerCase() === pending.toLowerCase()
+            );
+            if (!exists) {
+              onChange((prev) => ({
+                ...prev,
+                models: [...prev.models, pending],
+                model: '',
+                page: 1,
+              }));
+            }
+            setModelQuery('');
+            return;
+          }
           onSearch();
         }}
         className="space-y-4"
@@ -146,14 +165,16 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
             <ComboboxInput
               label="Marke"
               value={filters.make}
-              onChange={(val) =>
+              onChange={(val) => {
+                if (filters.make !== val) setModelQuery('');
                 onChange((prev) => ({
                   ...prev,
                   make: val,
                   model: prev.make !== val ? '' : prev.model,
+                  models: prev.make !== val ? [] : prev.models,
                   page: 1,
-                }))
-              }
+                }));
+              }}
               options={makeOptions}
               placeholder="z.B. VW, Audi, BMW..."
               icon={<CarFront className="h-4 w-4" />}
@@ -161,17 +182,31 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
           </div>
 
           <div className="lg:col-span-3">
-            <ComboboxInput
-              label="Modell"
-              value={filters.model}
-              onChange={(val) =>
-                onChange((prev) => ({ ...prev, model: val, page: 1 }))
-              }
+            <MultiModelInput
+              label="Modell(e)"
+              selectedModels={filters.models}
+              freeText={filters.models.length > 0 ? modelQuery : filters.model}
+              onChangeModels={(nextModels) => {
+                setModelQuery('');
+                onChange((prev) => ({
+                  ...prev,
+                  models: nextModels,
+                  model: '',
+                  page: 1,
+                }));
+              }}
+              onChangeFreeText={(txt) => {
+                if (filters.models.length > 0) {
+                  setModelQuery(txt);
+                } else {
+                  onChange((prev) => ({ ...prev, model: txt, page: 1 }));
+                }
+              }}
               options={modelOptions}
               loading={modelsLoading}
               placeholder={
                 filters.make
-                  ? 'Modell wählen oder eintippen...'
+                  ? 'Ein oder mehrere Modelle...'
                   : 'z.B. Golf, Octavia, 3er...'
               }
               icon={<Layers className="h-4 w-4" />}
@@ -260,6 +295,49 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
           </div>
         </div>
 
+        {/* Selected Models Chip Bar */}
+        {filters.models.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-emerald-50/70 px-3 py-2 dark:bg-emerald-950/30">
+            <span className="mr-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+              Ausgewählte Modelle:
+            </span>
+            {filters.models.map((m) => (
+              <span
+                key={m}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-2xs dark:border-emerald-800/60 dark:bg-zinc-900 dark:text-zinc-100"
+              >
+                <span>{m}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange((prev) => ({
+                      ...prev,
+                      models: prev.models.filter((item) => item !== m),
+                      page: 1,
+                    }))
+                  }
+                  className="rounded p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-rose-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
+                  aria-label={`${m} entfernen`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+            {filters.models.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setModelQuery('');
+                  onChange((prev) => ({ ...prev, models: [], model: '', page: 1 }));
+                }}
+                className="ml-auto text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                Alle entfernen
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Quick Engine / Variant Suggestions & Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -311,7 +389,10 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
 
             <button
               type="button"
-              onClick={onReset}
+              onClick={() => {
+                setModelQuery('');
+                onReset();
+              }}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               title="Alle Filter zurücksetzen"
             >

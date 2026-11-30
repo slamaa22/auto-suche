@@ -274,7 +274,11 @@ export async function searchAutopark(
   }
 
   // If user searches by model or engine text, fetch a larger page so post-filtering catches matches
-  if (filters.model.trim() || filters.engineType.trim()) {
+  if (
+    filters.model.trim() ||
+    (filters.models && filters.models.length > 0) ||
+    filters.engineType.trim()
+  ) {
     params.set('take', '50');
   }
 

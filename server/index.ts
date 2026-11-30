@@ -35,9 +35,26 @@ function sanitizeFilters(raw: Partial<SearchFilters>): SearchFilters {
     ? raw.platforms.filter((p): p is PlatformId => validPlatforms.includes(p))
     : validPlatforms;
 
+  const rawModels = Array.isArray(raw.models) ? raw.models : [];
+  const seenModels = new Set<string>();
+  const models: string[] = [];
+  for (const m of rawModels) {
+    if (typeof m !== 'string') continue;
+    const trimmed = m.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!seenModels.has(key)) {
+      seenModels.add(key);
+      models.push(trimmed);
+      if (models.length >= 6) break;
+    }
+  }
+  const singleModel = typeof raw.model === 'string' ? raw.model.trim() : '';
+
   return {
     make: typeof raw.make === 'string' ? raw.make.trim() : '',
-    model: typeof raw.model === 'string' ? raw.model.trim() : '',
+    model: singleModel,
+    models,
     engineType: typeof raw.engineType === 'string' ? raw.engineType.trim() : '',
     fuel: raw.fuel ?? '',
     transmission: raw.transmission ?? '',
