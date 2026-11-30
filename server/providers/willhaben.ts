@@ -183,6 +183,12 @@ export async function searchWillhaben(
   if (filters.onlyWithPickerl) {
     params.set('CONDITION_REPORT', '1');
   }
+  if (filters.excludeDamaged) {
+    // Include all valid roadworthy conditions, excluding 30 (Unfallwagen)
+    for (const cond of ['20', '50', '10', '91', '40', '93']) {
+      params.append('MOTOR_CONDITION', cond);
+    }
+  }
 
   const searchUrl = `https://www.willhaben.at/iad/gebrauchtwagen/auto/gebrauchtwagenboerse?${params.toString()}`;
 
@@ -266,6 +272,11 @@ export async function searchWillhaben(
         getAttr(attrs, 'WARRANTY') === '1' ||
         ad.advertiserInfo?.label === 'Gewährleistung';
       const hasPickerl = getAttr(attrs, 'CONDITION_REPORT') === '1';
+      const conditionCode = getAttr(attrs, 'CONDITION');
+      const conditionResolved = getAttr(attrs, 'CONDITION_RESOLVED');
+      const isDamaged =
+        conditionCode === '30' || conditionResolved.toLowerCase() === 'unfallwagen';
+      const damageReason = isDamaged ? 'Unfallwagen (Willhaben)' : null;
 
       const priceEval: PriceEvaluation = null;
 
@@ -283,7 +294,7 @@ export async function searchWillhaben(
           },
         ],
         title: heading,
-        subtitle: getAttr(attrs, 'CONDITION_RESOLVED') || '',
+        subtitle: conditionResolved || '',
         make: resolvedMake?.label || filters.make || '',
         model: resolvedModel?.label || filters.model || '',
         variant: heading,
@@ -312,6 +323,8 @@ export async function searchWillhaben(
         sellerName: orgName || (isPrivate ? 'Privatanbieter' : null),
         hasWarranty,
         hasPickerl,
+        isDamaged,
+        damageReason,
         publishedAt,
         images,
         url,

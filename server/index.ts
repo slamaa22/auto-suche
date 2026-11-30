@@ -27,6 +27,9 @@ function sanitizeFilters(raw: Partial<SearchFilters>): SearchFilters {
     'autoscout24',
     'gebrauchtwagen',
     'dasweltauto',
+    'bazar',
+    'pappas',
+    'autopark',
   ];
   const requestedPlatforms = Array.isArray(raw.platforms)
     ? raw.platforms.filter((p): p is PlatformId => validPlatforms.includes(p))
@@ -53,6 +56,7 @@ function sanitizeFilters(raw: Partial<SearchFilters>): SearchFilters {
     sellerType: raw.sellerType ?? 'all',
     onlyWithWarranty: Boolean(raw.onlyWithWarranty),
     onlyWithPickerl: Boolean(raw.onlyWithPickerl),
+    excludeDamaged: raw.excludeDamaged !== false,
     deduplicate: raw.deduplicate !== false,
     sortBy: raw.sortBy ?? 'relevance',
     platforms: requestedPlatforms.length > 0 ? requestedPlatforms : validPlatforms,

@@ -10,13 +10,78 @@ import { normalizeText } from './http.js';
 import { inferAustrianStateFromZip, searchScout24 } from './providers/scout24.js';
 import { searchWillhaben } from './providers/willhaben.js';
 import { searchDasWeltAuto } from './providers/dasweltauto.js';
+import { searchBazar } from './providers/bazar.js';
+import { searchPappas } from './providers/pappas.js';
+import { searchAutopark } from './providers/autopark.js';
 
 const ALL_PLATFORMS: PlatformId[] = [
   'willhaben',
   'autoscout24',
   'gebrauchtwagen',
   'dasweltauto',
+  'bazar',
+  'pappas',
+  'autopark',
 ];
+
+const NEGATED_DAMAGE_PHRASES =
+  /\b(unfallfrei|unfall-frei|unfall frei|kein\s+unfall|keine\s+unf[aä]lle|keine\s+sch[aä]den|kein\s+schaden|ohne\s+schaden|ohne\s+sch[aä]den|schadenfrei|kein\s+motorschaden|kein\s+getriebeschaden|kein\s+hagelschaden|nicht\s+defekt|keine\s+m[aä]ngel|ohne\s+m[aä]ngel|kein\s+bastler|keine\s+bastler|nicht\s+kaputt)\b/gi;
+
+const DAMAGE_PATTERNS: Array<{ regex: RegExp; reason: string }> = [
+  {
+    regex:
+      /\b(motorschaden|motor\s*defekt|motor\s*kaputt|zylinderkopfdichtung\s*defekt|kopfdichtungsschaden|turboladerschaden|turbo\s*defekt|lagerschaden|kolbenfresser|steuerkette\s*gerissen)\b/i,
+    reason: 'Motorschaden / Motordefekt',
+  },
+  {
+    regex:
+      /\b(getriebeschaden|getriebe\s*defekt|getriebe\s*kaputt|kupplungsschaden|kupplung\s*defekt|mechatronik\s*defekt|wandlerschaden)\b/i,
+    reason: 'Getriebe- / Kupplungsschaden',
+  },
+  {
+    regex:
+      /\b(unfallwagen|unfallfahrzeug|unfallauto|unfallschaden|verunfallt|totalschaden|wirtschaftlicher\s*totalschaden|airbag\s*ausgel[öo]st|airbags?\s*offen)\b/i,
+    reason: 'Unfallfahrzeug / Totalschaden',
+  },
+  {
+    regex:
+      /\b(nicht\s*fahrbereit|fahrunt[üu]chtig|springt\s*nicht\s*an|startet\s*nicht|nur\s*rollf[äa]hig)\b/i,
+    reason: 'Nicht fahrbereit',
+  },
+  {
+    regex:
+      /\b(bastlerfahrzeug|bastlerauto|bastler|schlachtfahrzeug|schlachtfest|zum\s*ausschlachten|teiletr[äa]ger|ersatzteilspender)\b/i,
+    reason: 'Bastler- / Schlachtfahrzeug',
+  },
+  {
+    regex:
+      /\b(hagelschaden|brandschaden|wasserschaden|hochwasserschaden|rostschaden|blechschaden|frontschaden|heckschaden|seitenschaden|wildschaden|karosserieschaden|rahmenschaden)\b/i,
+    reason: 'Schaden / Unfallspuren',
+  },
+  {
+    regex:
+      /\b(defekt|kaputt|reparaturbed[üu]rftig|schwerer\s*mangel|schwere\s*m[aä]ngel|ohne\s*pickerl|kein\s*pickerl|nur\s*export|exportfahrzeug|bastlerpreis)\b/i,
+    reason: 'Defekt / Reparaturbedürftig',
+  },
+];
+
+function detectDamagedListing(item: CarListing): { isDamaged: boolean; reason: string | null } {
+  if (item.isDamaged) {
+    return { isDamaged: true, reason: item.damageReason || 'Unfall- / Schadfahrzeug' };
+  }
+
+  const rawText = `${item.title} ${item.variant} ${item.subtitle}`
+    .toLowerCase()
+    .replace(NEGATED_DAMAGE_PHRASES, ' ');
+
+  for (const rule of DAMAGE_PATTERNS) {
+    if (rule.regex.test(rawText)) {
+      return { isDamaged: true, reason: rule.reason };
+    }
+  }
+
+  return { isDamaged: false, reason: null };
+}
 
 function matchesTokens(haystack: string, query: string): boolean {
   const normHaystack = normalizeText(haystack);
@@ -27,66 +92,85 @@ function matchesTokens(haystack: string, query: string): boolean {
   return tokens.every((tok) => normHaystack.includes(tok));
 }
 
-function applyPostFilters(listings: CarListing[], filters: SearchFilters): CarListing[] {
+function applyPostFilters(
+  listings: CarListing[],
+  filters: SearchFilters
+): { filtered: CarListing[]; damagedFilteredCount: number } {
   const targetRegion = filters.region
     ? AUSTRIAN_REGIONS.find((r) => r.id === filters.region)?.label ?? ''
     : '';
 
-  return listings.filter((item) => {
-    if (filters.engineType.trim()) {
-      const hay = `${item.title} ${item.variant} ${item.subtitle} ${item.fuel}`;
-      if (!matchesTokens(hay, filters.engineType)) {
+  let damagedFilteredCount = 0;
+
+  const filtered = listings
+    .map((item) => {
+      const dmg = detectDamagedListing(item);
+      if (dmg.isDamaged !== item.isDamaged || dmg.reason !== item.damageReason) {
+        return { ...item, isDamaged: dmg.isDamaged, damageReason: dmg.reason };
+      }
+      return item;
+    })
+    .filter((item) => {
+      if (filters.engineType.trim()) {
+        const hay = `${item.title} ${item.variant} ${item.subtitle} ${item.fuel}`;
+        if (!matchesTokens(hay, filters.engineType)) {
+          return false;
+        }
+      }
+
+      if (filters.model.trim()) {
+        const hay = `${item.model} ${item.title} ${item.variant}`;
+        if (!matchesTokens(hay, filters.model)) {
+          return false;
+        }
+      }
+
+      if (targetRegion) {
+        const state = item.locationState || inferAustrianStateFromZip(item.locationZip);
+        if (state && normalizeText(state) !== normalizeText(targetRegion)) {
+          return false;
+        }
+      }
+
+      if (filters.priceFrom !== null && item.price !== null && item.price < filters.priceFrom) {
         return false;
       }
-    }
-
-    if (filters.model.trim()) {
-      const hay = `${item.model} ${item.title} ${item.variant}`;
-      if (!matchesTokens(hay, filters.model)) {
+      if (filters.priceTo !== null && item.price !== null && item.price > filters.priceTo) {
         return false;
       }
-    }
-
-    if (targetRegion) {
-      const state = item.locationState || inferAustrianStateFromZip(item.locationZip);
-      if (state && normalizeText(state) !== normalizeText(targetRegion)) {
+      if (filters.mileageFrom !== null && item.mileageKm !== null && item.mileageKm < filters.mileageFrom) {
         return false;
       }
-    }
+      if (filters.mileageTo !== null && item.mileageKm !== null && item.mileageKm > filters.mileageTo) {
+        return false;
+      }
+      if (filters.yearFrom !== null && item.year !== null && item.year < filters.yearFrom) {
+        return false;
+      }
+      if (filters.yearTo !== null && item.year !== null && item.year > filters.yearTo) {
+        return false;
+      }
+      if (filters.powerFromPs !== null && item.powerPs !== null && item.powerPs < filters.powerFromPs) {
+        return false;
+      }
+      if (filters.powerToPs !== null && item.powerPs !== null && item.powerPs > filters.powerToPs) {
+        return false;
+      }
+      if (filters.onlyWithWarranty && !item.hasWarranty) {
+        return false;
+      }
+      if (filters.onlyWithPickerl && !item.hasPickerl) {
+        return false;
+      }
+      if (filters.excludeDamaged && item.isDamaged) {
+        damagedFilteredCount += 1;
+        return false;
+      }
 
-    if (filters.priceFrom !== null && item.price !== null && item.price < filters.priceFrom) {
-      return false;
-    }
-    if (filters.priceTo !== null && item.price !== null && item.price > filters.priceTo) {
-      return false;
-    }
-    if (filters.mileageFrom !== null && item.mileageKm !== null && item.mileageKm < filters.mileageFrom) {
-      return false;
-    }
-    if (filters.mileageTo !== null && item.mileageKm !== null && item.mileageKm > filters.mileageTo) {
-      return false;
-    }
-    if (filters.yearFrom !== null && item.year !== null && item.year < filters.yearFrom) {
-      return false;
-    }
-    if (filters.yearTo !== null && item.year !== null && item.year > filters.yearTo) {
-      return false;
-    }
-    if (filters.powerFromPs !== null && item.powerPs !== null && item.powerPs < filters.powerFromPs) {
-      return false;
-    }
-    if (filters.powerToPs !== null && item.powerPs !== null && item.powerPs > filters.powerToPs) {
-      return false;
-    }
-    if (filters.onlyWithWarranty && !item.hasWarranty) {
-      return false;
-    }
-    if (filters.onlyWithPickerl && !item.hasPickerl) {
-      return false;
-    }
+      return true;
+    });
 
-    return true;
-  });
+  return { filtered, damagedFilteredCount };
 }
 
 function deduplicateListings(listings: CarListing[]): {
@@ -253,6 +337,12 @@ export async function searchAllPlatforms(
         return searchScout24('gebrauchtwagen', filters);
       case 'dasweltauto':
         return searchDasWeltAuto(filters);
+      case 'bazar':
+        return searchBazar(filters);
+      case 'pappas':
+        return searchPappas(filters);
+      case 'autopark':
+        return searchAutopark(filters);
     }
   });
 
@@ -265,7 +355,7 @@ export async function searchAllPlatforms(
     combinedListings.push(...res.listings);
   }
 
-  const filtered = applyPostFilters(combinedListings, filters);
+  const { filtered, damagedFilteredCount } = applyPostFilters(combinedListings, filters);
   let finalListings = filtered;
   let deduplicatedCount = 0;
 
@@ -284,6 +374,7 @@ export async function searchAllPlatforms(
     query: filters,
     totalCombined,
     deduplicatedCount,
+    damagedFilteredCount,
     listings: sorted,
     platforms: platformMetas,
     searchedAt: new Date().toISOString(),

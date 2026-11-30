@@ -275,6 +275,8 @@ export async function searchDasWeltAuto(
         sellerName: item.dealer?.name || 'Das WeltAuto Partner',
         hasWarranty: Boolean(item.warranty || item.gwPlus),
         hasPickerl: true,
+        isDamaged: false,
+        damageReason: null,
         publishedAt: null,
         images: (item.imageUrls ?? []).slice(0, 8),
         url: vehicleUrl,

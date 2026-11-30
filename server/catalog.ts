@@ -415,6 +415,24 @@ export async function getCatalog(): Promise<CatalogResponse> {
         subtitle: 'Geprüfte Händlerfahrzeuge in ganz Österreich',
         domain: 'dasweltauto.at',
       },
+      {
+        id: 'bazar',
+        name: 'Bazar.at',
+        subtitle: 'Österreichweiter Kleinanzeigen- & Automarkt',
+        domain: 'bazar.at',
+      },
+      {
+        id: 'pappas',
+        name: 'Pappas.at',
+        subtitle: 'Offizielle Händlerangebote in ganz Österreich',
+        domain: 'pappas.at',
+      },
+      {
+        id: 'autopark',
+        name: 'Autopark.at',
+        subtitle: 'Geprüfte Neu-, Vorführ- & Gebrauchtwagen',
+        domain: 'autopark.at',
+      },
     ],
     engineSuggestions: [
       '2.0 TDI',

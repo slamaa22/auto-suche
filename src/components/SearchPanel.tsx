@@ -20,6 +20,7 @@ import {
   MapPin,
   RotateCcw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   User,
@@ -613,12 +614,27 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
             </div>
 
             {/* Quality Toggles + Platform Selection */}
-            <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:bg-zinc-950/60">
+            <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 lg:flex-row lg:items-center lg:justify-between dark:bg-zinc-950/60">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
-                    onChange((p) => ({ ...p, onlyWithPickerl: !p.onlyWithPickerl }))
+                    onChange((p) => ({ ...p, excludeDamaged: !p.excludeDamaged, page: 1 }))
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                    filters.excludeDamaged
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
+                  }`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <span>Kaputte / Unfallautos ausblenden</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange((p) => ({ ...p, onlyWithPickerl: !p.onlyWithPickerl, page: 1 }))
                   }
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                     filters.onlyWithPickerl
@@ -633,7 +649,7 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    onChange((p) => ({ ...p, onlyWithWarranty: !p.onlyWithWarranty }))
+                    onChange((p) => ({ ...p, onlyWithWarranty: !p.onlyWithWarranty, page: 1 }))
                   }
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                     filters.onlyWithWarranty
@@ -670,6 +686,9 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
                   { id: 'autoscout24' as PlatformId, name: 'AutoScout24.at' },
                   { id: 'gebrauchtwagen' as PlatformId, name: 'Gebrauchtwagen.at' },
                   { id: 'dasweltauto' as PlatformId, name: 'Das WeltAuto' },
+                  { id: 'bazar' as PlatformId, name: 'Bazar.at' },
+                  { id: 'pappas' as PlatformId, name: 'Pappas.at' },
+                  { id: 'autopark' as PlatformId, name: 'Autopark.at' },
                 ]).map((pl) => {
                   const active = filters.platforms.includes(pl.id);
                   return (

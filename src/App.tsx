@@ -49,9 +49,18 @@ const DEFAULT_FILTERS: SearchFilters = {
   sellerType: 'all',
   onlyWithWarranty: false,
   onlyWithPickerl: false,
+  excludeDamaged: true,
   deduplicate: true,
   sortBy: 'relevance',
-  platforms: ['willhaben', 'autoscout24', 'gebrauchtwagen', 'dasweltauto'],
+  platforms: [
+    'willhaben',
+    'autoscout24',
+    'gebrauchtwagen',
+    'dasweltauto',
+    'bazar',
+    'pappas',
+    'autopark',
+  ],
   page: 1,
 };
 
@@ -247,7 +256,7 @@ export function App() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Willhaben, AutoScout24, Gebrauchtwagen.at &amp; Das WeltAuto in einer Suche
+                7 österreichische Autobörsen &amp; Händler in einer Echtzeit-Suche
               </p>
             </div>
           </div>
@@ -326,6 +335,7 @@ export function App() {
             searching={searching}
             totalCombined={response.totalCombined}
             deduplicatedCount={response.deduplicatedCount}
+            damagedFilteredCount={response.damagedFilteredCount ?? 0}
             displayedCount={listings.length}
             totalDurationMs={response.totalDurationMs}
           />

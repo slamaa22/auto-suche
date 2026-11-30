@@ -7,6 +7,7 @@ import {
   GitMerge,
   Loader2,
   MinusCircle,
+  ShieldAlert,
 } from 'lucide-react';
 import { PlatformResultMeta } from '../../shared/types.js';
 
@@ -15,6 +16,7 @@ interface PlatformStatusBarProps {
   searching: boolean;
   totalCombined: number;
   deduplicatedCount: number;
+  damagedFilteredCount: number;
   displayedCount: number;
   totalDurationMs: number;
 }
@@ -24,6 +26,9 @@ const PLATFORM_ACCENT: Record<string, string> = {
   autoscout24: 'bg-amber-500',
   gebrauchtwagen: 'bg-indigo-500',
   dasweltauto: 'bg-emerald-500',
+  bazar: 'bg-orange-500',
+  pappas: 'bg-cyan-500',
+  autopark: 'bg-rose-500',
 };
 
 export const PlatformStatusBar: React.FC<PlatformStatusBarProps> = ({
@@ -31,6 +36,7 @@ export const PlatformStatusBar: React.FC<PlatformStatusBarProps> = ({
   searching,
   totalCombined,
   deduplicatedCount,
+  damagedFilteredCount,
   displayedCount,
   totalDurationMs,
 }) => {
@@ -39,7 +45,7 @@ export const PlatformStatusBar: React.FC<PlatformStatusBarProps> = ({
   return (
     <div className="space-y-3">
       {/* Platform cards strip */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {platforms.map((p) => (
           <a
             key={p.platform}
@@ -88,7 +94,7 @@ export const PlatformStatusBar: React.FC<PlatformStatusBarProps> = ({
 
       {/* Summary bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span>
             <strong className="font-semibold text-slate-800 tabular-nums dark:text-zinc-200">
               {displayedCount}
@@ -99,6 +105,14 @@ export const PlatformStatusBar: React.FC<PlatformStatusBarProps> = ({
             </strong>{' '}
             Plattform-Treffern)
           </span>
+          {damagedFilteredCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              <ShieldAlert className="h-3 w-3" />
+              <span className="tabular-nums">
+                {damagedFilteredCount} defekte / Unfallautos ausgeblendet
+              </span>
+            </span>
+          )}
           {deduplicatedCount > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
               <GitMerge className="h-3 w-3" />

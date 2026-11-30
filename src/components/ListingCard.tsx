@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Award,
   Building2,
   Calendar,
@@ -42,6 +43,12 @@ const PLATFORM_BADGE_STYLE: Record<PlatformId, string> = {
     'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/60',
   dasweltauto:
     'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60',
+  bazar:
+    'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/60',
+  pappas:
+    'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/60',
+  autopark:
+    'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
 };
 
 export const ListingCard: React.FC<ListingCardProps> = ({
@@ -293,6 +300,15 @@ export const ListingCard: React.FC<ListingCardProps> = ({
                   (listing.sellerType === 'private' ? 'Privat' : 'Händler')}
               </span>
             </span>
+            {listing.isDamaged && (
+              <span
+                title={listing.damageReason || 'Schad- / Unfallfahrzeug'}
+                className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+              >
+                <AlertTriangle className="h-3 w-3" />
+                <span>{listing.damageReason || 'Schaden / Unfall'}</span>
+              </span>
+            )}
             {listing.hasPickerl && (
               <span
                 title="Pickerl §57a vorhanden"

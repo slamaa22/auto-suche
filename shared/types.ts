@@ -1,4 +1,11 @@
-export type PlatformId = 'willhaben' | 'autoscout24' | 'gebrauchtwagen' | 'dasweltauto';
+export type PlatformId =
+  | 'willhaben'
+  | 'autoscout24'
+  | 'gebrauchtwagen'
+  | 'dasweltauto'
+  | 'bazar'
+  | 'pappas'
+  | 'autopark';
 
 export type FuelType =
   | 'benzin'
@@ -52,6 +59,7 @@ export interface SearchFilters {
   sellerType: SellerFilter;
   onlyWithWarranty: boolean;
   onlyWithPickerl: boolean;
+  excludeDamaged: boolean;
   deduplicate: boolean;
   sortBy: SortOption;
   platforms: PlatformId[];
@@ -103,6 +111,8 @@ export interface CarListing {
   sellerName: string | null;
   hasWarranty: boolean;
   hasPickerl: boolean;
+  isDamaged: boolean;
+  damageReason: string | null;
   publishedAt: string | null;
   images: string[];
   url: string;
@@ -124,6 +134,7 @@ export interface SearchResponse {
   query: SearchFilters;
   totalCombined: number;
   deduplicatedCount: number;
+  damagedFilteredCount: number;
   listings: CarListing[];
   platforms: PlatformResultMeta[];
   searchedAt: string;

@@ -371,6 +371,8 @@ export async function searchScout24(
         sellerName: item.seller?.companyName || (isPrivate ? 'Privatanbieter' : null),
         hasWarranty: isDealer,
         hasPickerl: false,
+        isDamaged: false,
+        damageReason: null,
         publishedAt: null,
         images,
         url: fullUrl,

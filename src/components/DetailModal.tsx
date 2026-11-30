@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Award,
   Building2,
   Calendar,
@@ -186,6 +187,12 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                   {listing.priceFormatted}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
+                  {listing.isDamaged && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      <span>{listing.damageReason || 'Unfall- / Schadfahrzeug'}</span>
+                    </span>
+                  )}
                   {listing.hasPickerl && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                       <ShieldCheck className="h-3.5 w-3.5" />
